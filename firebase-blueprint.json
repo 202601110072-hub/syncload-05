@@ -1,0 +1,610 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public role and identity binding for an authenticated user (no PII such as email).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in role workspace."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["hod", "faculty", "student"],
+          "description": "Server-enforced RBAC role. Defaults to student on self-registration unless bootstrapped admin."
+        },
+        "linkedCode": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional bound facultyCode or studentCode."
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Academic department code or name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "role", "linkedCode", "department", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document accessible strictly to the owning user or an HOD admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Trusted administrator marker keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Academic student roster entry (synthetic IDs/codes only, no sensitive PII).",
+      "type": "object",
+      "properties": {
+        "studentCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "semester": {
+          "type": "integer",
+          "description": "Academic semester (1..12)."
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentCode", "name", "department", "semester", "section", "createdBy", "createdAt", "updatedAt"]
+    },
+    "FacultyRecord": {
+      "title": "FacultyRecord",
+      "description": "Faculty member directory record.",
+      "type": "object",
+      "properties": {
+        "facultyCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["facultyCode", "name", "title", "department", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SubjectRecord": {
+      "title": "SubjectRecord",
+      "description": "Course / subject catalog entry.",
+      "type": "object",
+      "properties": {
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "credits": {
+          "type": "number"
+        },
+        "semester": {
+          "type": "integer"
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "isElective": {
+          "type": "boolean"
+        },
+        "electiveGroup": {
+          "type": "string",
+          "enum": ["core", "dept", "open"]
+        },
+        "facultyCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["subjectCode", "subjectName", "credits", "semester", "department", "isElective", "electiveGroup", "facultyCode", "createdBy", "createdAt", "updatedAt"]
+    },
+    "EnrollmentRecord": {
+      "title": "EnrollmentRecord",
+      "description": "Many-to-many student-to-subject enrollment keyed deterministically as studentCode__subjectCode.",
+      "type": "object",
+      "properties": {
+        "studentCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentCode", "subjectCode", "createdBy", "createdAt"]
+    },
+    "AssignmentRecord": {
+      "title": "AssignmentRecord",
+      "description": "Academic assessment linked to a subject and faculty owner.",
+      "type": "object",
+      "properties": {
+        "assignmentCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "facultyCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "assessmentType": {
+          "type": "string",
+          "enum": ["assignment", "labRecord", "project", "quiz", "exam"]
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "difficulty": {
+          "type": "integer",
+          "description": "Relative difficulty scale 1..5."
+        },
+        "movable": {
+          "type": "boolean"
+        },
+        "lockedReason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["assignmentCode", "subjectCode", "facultyCode", "title", "assessmentType", "estimatedHours", "difficulty", "movable", "lockedReason", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DeadlineRecord": {
+      "title": "DeadlineRecord",
+      "description": "Scheduled submission deadline referencing an assignment.",
+      "type": "object",
+      "properties": {
+        "assignmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "facultyCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deadlineDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "deadlineType": {
+          "type": "string",
+          "enum": ["soft", "hard", "milestone", "exam"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["assignmentId", "facultyCode", "deadlineDate", "deadlineType", "priority", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "WorkloadRecord": {
+      "title": "WorkloadRecord",
+      "description": "Per-student workload tracking & actual effort log keyed as studentCode__assignmentId.",
+      "type": "object",
+      "properties": {
+        "studentCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "actualHours": {
+          "type": "number"
+        },
+        "completionStatus": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed"]
+        },
+        "weekNumber": {
+          "type": "integer"
+        },
+        "loggedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentCode", "assignmentId", "estimatedHours", "actualHours", "completionStatus", "weekNumber", "loggedBy", "createdAt", "updatedAt"]
+    },
+    "OptimizationProposalAudit": {
+      "title": "OptimizationProposalAudit",
+      "description": "Formal HOD approval workflow proposal record (PENDING_APPROVAL -> APPROVED or REJECTED; immutable once decided).",
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_APPROVAL", "APPROVED", "REJECTED"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "scheduleFingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moveCount": {
+          "type": "integer"
+        },
+        "stepCount": {
+          "type": "integer"
+        },
+        "beforePeakHours": {
+          "type": "number"
+        },
+        "afterPeakHours": {
+          "type": "number"
+        },
+        "peakReductionPercent": {
+          "type": "number"
+        },
+        "beforeStudentWeeksOver": {
+          "type": "integer"
+        },
+        "afterStudentWeeksOver": {
+          "type": "integer"
+        },
+        "beforeTotalExcessHours": {
+          "type": "number"
+        },
+        "afterTotalExcessHours": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "affected": {
+          "type": "object",
+          "description": "Native map summarizing affected subjects, faculty, student groups, and unique student count."
+        },
+        "improvedWeeksSummary": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "increasedWeeksSummary": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "changes": {
+          "type": "array",
+          "description": "Bounded list (1..12) of native maps describing net rescheduled assignment changes."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "decisionNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "proposalId",
+        "status",
+        "createdByUid",
+        "createdByName",
+        "scheduleFingerprint",
+        "moveCount",
+        "stepCount",
+        "beforePeakHours",
+        "afterPeakHours",
+        "peakReductionPercent",
+        "beforeStudentWeeksOver",
+        "afterStudentWeeksOver",
+        "beforeTotalExcessHours",
+        "afterTotalExcessHours",
+        "summary",
+        "affected",
+        "improvedWeeksSummary",
+        "increasedWeeksSummary",
+        "changes",
+        "reviewedByUid",
+        "reviewedByName",
+        "decisionNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Role-bearing profile documents (email isolated in private subcollection)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII subcollection readable only by owner or HOD admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Trusted administrator marker documents."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Students roster collection keyed by studentCode."
+    },
+    "/faculty/{facultyId}": {
+      "schema": { "$ref": "#/entities/FacultyRecord" },
+      "description": "Faculty directory collection keyed by facultyCode."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectRecord" },
+      "description": "Subject catalog collection keyed by subjectCode."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/EnrollmentRecord" },
+      "description": "Student-subject enrollment links keyed by studentCode__subjectCode."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/AssignmentRecord" },
+      "description": "Academic assignments keyed by assignmentCode."
+    },
+    "/deadlines/{deadlineId}": {
+      "schema": { "$ref": "#/entities/DeadlineRecord" },
+      "description": "Submission deadlines keyed by DL_assignmentCode."
+    },
+    "/workload_records/{recordId}": {
+      "schema": { "$ref": "#/entities/WorkloadRecord" },
+      "description": "Student workload tracking and actual-effort logs keyed by studentCode__assignmentId."
+    },
+    "/optimization_proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/OptimizationProposalAudit" },
+      "description": "Immutable human-approved Flatten Peaks audit trail."
+    }
+  }
+}

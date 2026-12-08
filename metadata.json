@@ -1,0 +1,6 @@
+{
+  "name": "SyncLoad",
+  "description": "Intelligent Academic Workload Optimization Platform — Detect. Analyze. Balance. Identify academic deadline conflicts, analyze student workload patterns, and optimize assignment distribution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

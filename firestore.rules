@@ -1,0 +1,654 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives (evaluation order: auth -> static -> relational)
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 1 && code.size() <= 40 && code.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalCode(code) {
+      return code is string && code.size() <= 40 && code.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function isValidIsoDate(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == '202601110072@mitaoe.ac.in';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function hasProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfileData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isHod() {
+      return isAdmin() || (isVerified() && hasProfile() && userProfileData().role == 'hod');
+    }
+
+    function isFaculty() {
+      return isVerified() && hasProfile() && userProfileData().role == 'faculty';
+    }
+
+    function isStudent() {
+      return isVerified() && hasProfile() && userProfileData().role == 'student';
+    }
+
+    function userLinkedCode() {
+      return userProfileData().linkedCode;
+    }
+
+    function hasLinkedCode(code) {
+      return userLinkedCode().size() > 0 && code == userLinkedCode();
+    }
+
+    function hasAnyVerifiedRole() {
+      return isHod() || isFaculty() || isStudent();
+    }
+
+    // -------------------------------------------------------------------------
+    // Standalone Validation Blueprints (verbatim bounds from firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'linkedCode', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'linkedCode', 'department', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['hod', 'faculty', 'student']
+        && isValidOptionalCode(data.linkedCode)
+        && data.department is string && data.department.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['studentCode', 'name', 'department', 'semester', 'section', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentCode', 'name', 'department', 'semester', 'section', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.studentCode)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.semester is int && data.semester >= 1 && data.semester <= 12
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 24
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaculty(data) {
+      return data.keys().hasAll(['facultyCode', 'name', 'title', 'department', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['facultyCode', 'name', 'title', 'department', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.facultyCode)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.title is string && data.title.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['subjectCode', 'subjectName', 'credits', 'semester', 'department', 'isElective', 'electiveGroup', 'facultyCode', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['subjectCode', 'subjectName', 'credits', 'semester', 'department', 'isElective', 'electiveGroup', 'facultyCode', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.subjectCode)
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 140
+        && (data.credits is int || data.credits is float) && data.credits > 0 && data.credits <= 12
+        && data.semester is int && data.semester >= 1 && data.semester <= 12
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.isElective is bool
+        && data.electiveGroup in ['core', 'dept', 'open']
+        && isValidCode(data.facultyCode)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll(['studentCode', 'subjectCode', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['studentCode', 'subjectCode', 'createdBy', 'createdAt'])
+        && isValidCode(data.studentCode)
+        && isValidCode(data.subjectCode)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll(['assignmentCode', 'subjectCode', 'facultyCode', 'title', 'assessmentType', 'estimatedHours', 'difficulty', 'movable', 'lockedReason', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['assignmentCode', 'subjectCode', 'facultyCode', 'title', 'assessmentType', 'estimatedHours', 'difficulty', 'movable', 'lockedReason', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.assignmentCode)
+        && isValidCode(data.subjectCode)
+        && isValidCode(data.facultyCode)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.assessmentType in ['assignment', 'labRecord', 'project', 'quiz', 'exam']
+        && (data.estimatedHours is int || data.estimatedHours is float) && data.estimatedHours > 0 && data.estimatedHours <= 200
+        && data.difficulty is int && data.difficulty >= 1 && data.difficulty <= 5
+        && data.movable is bool
+        && data.lockedReason is string && data.lockedReason.size() <= 160
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeadline(data) {
+      return data.keys().hasAll(['assignmentId', 'facultyCode', 'deadlineDate', 'deadlineType', 'priority', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['assignmentId', 'facultyCode', 'deadlineDate', 'deadlineType', 'priority', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.assignmentId)
+        && isValidCode(data.facultyCode)
+        && isValidIsoDate(data.deadlineDate)
+        && data.deadlineType in ['soft', 'hard', 'milestone', 'exam']
+        && data.priority in ['low', 'medium', 'high', 'critical']
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkloadRecord(data) {
+      return data.keys().hasAll(['studentCode', 'assignmentId', 'estimatedHours', 'actualHours', 'completionStatus', 'weekNumber', 'loggedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentCode', 'assignmentId', 'estimatedHours', 'actualHours', 'completionStatus', 'weekNumber', 'loggedBy', 'createdAt', 'updatedAt'])
+        && isValidCode(data.studentCode)
+        && isValidCode(data.assignmentId)
+        && (data.estimatedHours is int || data.estimatedHours is float) && data.estimatedHours >= 0 && data.estimatedHours <= 200
+        && (data.actualHours is int || data.actualHours is float) && data.actualHours >= 0 && data.actualHours <= 200
+        && data.completionStatus in ['not_started', 'in_progress', 'completed']
+        && data.weekNumber is int && data.weekNumber >= 1 && data.weekNumber <= 26
+        && isValidId(data.loggedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProposalAffected(aff) {
+      return aff is map
+        && aff.keys().hasAll(['subjectsSummary', 'facultySummary', 'studentGroupsSummary', 'totalAffectedStudents'])
+        && aff.keys().hasOnly(['subjectsSummary', 'facultySummary', 'studentGroupsSummary', 'totalAffectedStudents'])
+        && aff.subjectsSummary is string && aff.subjectsSummary.size() <= 400
+        && aff.facultySummary is string && aff.facultySummary.size() <= 400
+        && aff.studentGroupsSummary is string && aff.studentGroupsSummary.size() <= 500
+        && aff.totalAffectedStudents is int && aff.totalAffectedStudents >= 0 && aff.totalAffectedStudents <= 50000;
+    }
+
+    function isValidProposalChange(ch) {
+      return ch is map
+        && ch.keys().hasAll([
+          'taskId', 'taskTitle', 'courseId', 'courseCode', 'courseName', 'taskType',
+          'facultyId', 'facultyName', 'affectedStudentCount',
+          'originalDate', 'proposedDate', 'originalWeek', 'proposedWeek', 'offsetDays', 'reason'
+        ])
+        && ch.keys().hasOnly([
+          'taskId', 'taskTitle', 'courseId', 'courseCode', 'courseName', 'taskType',
+          'facultyId', 'facultyName', 'affectedStudentCount',
+          'originalDate', 'proposedDate', 'originalWeek', 'proposedWeek', 'offsetDays', 'reason'
+        ])
+        && isValidCode(ch.taskId)
+        && ch.taskTitle is string && ch.taskTitle.size() >= 1 && ch.taskTitle.size() <= 160
+        && isValidCode(ch.courseId)
+        && ch.courseCode is string && ch.courseCode.size() >= 1 && ch.courseCode.size() <= 40
+        && ch.courseName is string && ch.courseName.size() >= 1 && ch.courseName.size() <= 160
+        && ch.taskType in ['quiz', 'labRecord', 'assignment', 'project', 'exam']
+        && ch.facultyId is string && ch.facultyId.size() >= 1 && ch.facultyId.size() <= 64
+        && ch.facultyName is string && ch.facultyName.size() >= 1 && ch.facultyName.size() <= 120
+        && ch.affectedStudentCount is int && ch.affectedStudentCount >= 0 && ch.affectedStudentCount <= 50000
+        && isValidIsoDate(ch.originalDate)
+        && isValidIsoDate(ch.proposedDate)
+        && ch.originalWeek is int && ch.originalWeek >= 0 && ch.originalWeek <= 52
+        && ch.proposedWeek is int && ch.proposedWeek >= 0 && ch.proposedWeek <= 52
+        && ch.offsetDays is int && ch.offsetDays >= -60 && ch.offsetDays <= 60
+        && ch.reason is string && ch.reason.size() >= 1 && ch.reason.size() <= 320;
+    }
+
+    function isValidOptimizationProposal(data) {
+      return data.keys().hasAll([
+          'proposalId', 'status', 'createdByUid', 'createdByName', 'scheduleFingerprint',
+          'moveCount', 'stepCount', 'beforePeakHours', 'afterPeakHours', 'peakReductionPercent',
+          'beforeStudentWeeksOver', 'afterStudentWeeksOver',
+          'beforeTotalExcessHours', 'afterTotalExcessHours',
+          'summary', 'affected', 'improvedWeeksSummary', 'increasedWeeksSummary', 'changes',
+          'reviewedByUid', 'reviewedByName', 'decisionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'proposalId', 'status', 'createdByUid', 'createdByName', 'scheduleFingerprint',
+          'moveCount', 'stepCount', 'beforePeakHours', 'afterPeakHours', 'peakReductionPercent',
+          'beforeStudentWeeksOver', 'afterStudentWeeksOver',
+          'beforeTotalExcessHours', 'afterTotalExcessHours',
+          'summary', 'affected', 'improvedWeeksSummary', 'increasedWeeksSummary', 'changes',
+          'reviewedByUid', 'reviewedByName', 'decisionNote', 'reviewedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.proposalId)
+        && data.status in ['PENDING_APPROVAL', 'APPROVED', 'REJECTED']
+        && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120
+        && data.scheduleFingerprint is string && data.scheduleFingerprint.size() >= 1 && data.scheduleFingerprint.size() <= 64 && data.scheduleFingerprint.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.moveCount is int && data.moveCount >= 1 && data.moveCount <= 12
+        && data.stepCount is int && data.stepCount >= 1 && data.stepCount <= 50
+        && (data.beforePeakHours is int || data.beforePeakHours is float) && data.beforePeakHours >= 0 && data.beforePeakHours <= 168
+        && (data.afterPeakHours is int || data.afterPeakHours is float) && data.afterPeakHours >= 0 && data.afterPeakHours <= 168
+        && (data.peakReductionPercent is int || data.peakReductionPercent is float) && data.peakReductionPercent >= 0 && data.peakReductionPercent <= 100
+        && data.beforeStudentWeeksOver is int && data.beforeStudentWeeksOver >= 0
+        && data.afterStudentWeeksOver is int && data.afterStudentWeeksOver >= 0
+        && (data.beforeTotalExcessHours is int || data.beforeTotalExcessHours is float) && data.beforeTotalExcessHours >= 0
+        && (data.afterTotalExcessHours is int || data.afterTotalExcessHours is float) && data.afterTotalExcessHours >= 0
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600
+        && isValidProposalAffected(data.affected)
+        && data.improvedWeeksSummary is string && data.improvedWeeksSummary.size() <= 160
+        && data.increasedWeeksSummary is string && data.increasedWeeksSummary.size() <= 160
+        && data.changes is list && data.changes.size() >= 1 && data.changes.size() <= 12
+        && data.changes.size() == data.moveCount
+        && isValidProposalChange(data.changes[0])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (
+          (data.status == 'PENDING_APPROVAL'
+            && data.reviewedByUid == ''
+            && data.reviewedByName == ''
+            && data.decisionNote == ''
+            && !('reviewedAt' in data))
+          || (data.status in ['APPROVED', 'REJECTED']
+            && isValidId(data.reviewedByUid)
+            && data.reviewedByName is string && data.reviewedByName.size() >= 1 && data.reviewedByName.size() <= 120
+            && data.decisionNote is string && data.decisionNote.size() <= 300
+            && ('reviewedAt' in data) && data.reviewedAt is timestamp)
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Users & PII-Isolated Private Subcollection
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isHod());
+      allow list: if isHod();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && request.auth.uid == userId
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'hod')
+          || (!isBootstrappedAdmin() && incoming().role == 'student' && incoming().linkedCode == '')
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates own displayName / department (cannot escalate role or linkedCode)
+          (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']))
+          // Action 2: HOD admin assigns role & linkedCode
+          || (isHod() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'linkedCode', 'department', 'displayName', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && docId == 'info'
+          && (request.auth.uid == userId || isHod());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(userId) && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && request.auth.uid == userId
+          && incoming().uid == userId
+          && incoming().email == request.auth.token.email
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && request.auth.uid == userId
+          && incoming().uid == existing().uid
+          && incoming().email == request.auth.token.email
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminEntry(incoming())
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Students
+    // -------------------------------------------------------------------------
+    match /students/{studentId} {
+      allow get: if isVerified() && isValidId(studentId)
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+      allow list: if isVerified()
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+
+      allow create: if isVerified()
+        && isValidCode(studentId)
+        && isValidStudent(incoming())
+        && incoming().studentCode == studentId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isHod();
+
+      allow update: if isVerified()
+        && isValidCode(studentId)
+        && isValidStudent(incoming())
+        && incoming().studentCode == existing().studentCode
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isHod()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'semester', 'section', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidCode(studentId) && isHod();
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Faculty
+    // -------------------------------------------------------------------------
+    match /faculty/{facultyId} {
+      allow get: if isVerified() && isValidId(facultyId) && hasAnyVerifiedRole();
+      allow list: if isVerified() && hasAnyVerifiedRole();
+
+      allow create: if isVerified()
+        && isValidCode(facultyId)
+        && isValidFaculty(incoming())
+        && incoming().facultyCode == facultyId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isHod();
+
+      allow update: if isVerified()
+        && isValidCode(facultyId)
+        && isValidFaculty(incoming())
+        && incoming().facultyCode == existing().facultyCode
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isHod()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'title', 'department', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidCode(facultyId) && isHod();
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Subjects
+    // -------------------------------------------------------------------------
+    match /subjects/{subjectId} {
+      allow get: if isVerified() && isValidId(subjectId) && hasAnyVerifiedRole();
+      allow list: if isVerified() && hasAnyVerifiedRole();
+
+      allow create: if isVerified()
+        && isValidCode(subjectId)
+        && isValidSubject(incoming())
+        && incoming().subjectCode == subjectId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isHod()
+        && existsAfter(/databases/$(database)/documents/faculty/$(incoming().facultyCode));
+
+      allow update: if isVerified()
+        && isValidCode(subjectId)
+        && isValidSubject(incoming())
+        && incoming().subjectCode == existing().subjectCode
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isHod()
+        && existsAfter(/databases/$(database)/documents/faculty/$(incoming().facultyCode))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subjectName', 'credits', 'semester', 'department', 'isElective', 'electiveGroup', 'facultyCode', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidCode(subjectId) && isHod();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Enrollments (deterministic ID: studentCode__subjectCode)
+    // -------------------------------------------------------------------------
+    match /enrollments/{enrollmentId} {
+      allow get: if isVerified() && isValidId(enrollmentId)
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+      allow list: if isVerified()
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+
+      allow create: if isVerified()
+        && isValidId(enrollmentId)
+        && isValidEnrollment(incoming())
+        && enrollmentId == incoming().studentCode + '__' + incoming().subjectCode
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isHod()
+        && existsAfter(/databases/$(database)/documents/students/$(incoming().studentCode))
+        && existsAfter(/databases/$(database)/documents/subjects/$(incoming().subjectCode));
+
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(enrollmentId) && isHod();
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Assignments
+    // -------------------------------------------------------------------------
+    match /assignments/{assignmentId} {
+      allow get: if isVerified() && isValidId(assignmentId) && hasAnyVerifiedRole();
+      allow list: if isVerified() && hasAnyVerifiedRole();
+
+      allow create: if isVerified()
+        && isValidCode(assignmentId)
+        && isValidAssignment(incoming())
+        && incoming().assignmentCode == assignmentId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isHod() || (isFaculty() && hasLinkedCode(incoming().facultyCode)))
+        && existsAfter(/databases/$(database)/documents/subjects/$(incoming().subjectCode))
+        && existsAfter(/databases/$(database)/documents/faculty/$(incoming().facultyCode));
+
+      allow update: if isVerified()
+        && isValidCode(assignmentId)
+        && isValidAssignment(incoming())
+        && incoming().assignmentCode == existing().assignmentCode
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/subjects/$(incoming().subjectCode))
+        && existsAfter(/databases/$(database)/documents/faculty/$(incoming().facultyCode))
+        && (
+          // Action 1: HOD updates any mutable assignment field
+          (isHod() && incoming().diff(existing()).affectedKeys().hasOnly(['subjectCode', 'facultyCode', 'title', 'assessmentType', 'estimatedHours', 'difficulty', 'movable', 'lockedReason', 'updatedAt']))
+          // Action 2: Assigned faculty updates own assignment details (cannot transfer facultyCode)
+          || (isFaculty() && hasLinkedCode(existing().facultyCode) && incoming().facultyCode == existing().facultyCode && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'assessmentType', 'estimatedHours', 'difficulty', 'movable', 'lockedReason', 'updatedAt']))
+        );
+
+      allow delete: if isVerified()
+        && isValidCode(assignmentId)
+        && (isHod() || (isFaculty() && hasLinkedCode(existing().facultyCode) && existing().movable == true));
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Deadlines (deterministic ID: DL_<assignmentCode>)
+    // -------------------------------------------------------------------------
+    match /deadlines/{deadlineId} {
+      allow get: if isVerified() && isValidId(deadlineId) && hasAnyVerifiedRole();
+      allow list: if isVerified() && hasAnyVerifiedRole();
+
+      allow create: if isVerified()
+        && isValidId(deadlineId)
+        && isValidDeadline(incoming())
+        && deadlineId == 'DL_' + incoming().assignmentId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId))
+        && getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.facultyCode == incoming().facultyCode
+        && (isHod() || (isFaculty() && hasLinkedCode(incoming().facultyCode)));
+
+      allow update: if isVerified()
+        && isValidId(deadlineId)
+        && isValidDeadline(incoming())
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: HOD reschedules or approves Flatten Peaks shift
+          (isHod() && incoming().diff(existing()).affectedKeys().hasOnly(['deadlineDate', 'deadlineType', 'priority', 'facultyCode', 'updatedBy', 'updatedAt']))
+          // Action 2: Assigned faculty updates deadline for own assignment
+          || (isFaculty() && hasLinkedCode(existing().facultyCode) && incoming().facultyCode == existing().facultyCode && incoming().diff(existing()).affectedKeys().hasOnly(['deadlineDate', 'deadlineType', 'priority', 'updatedBy', 'updatedAt']))
+        );
+
+      allow delete: if isVerified()
+        && isValidId(deadlineId)
+        && (
+          isHod()
+          || (
+            isFaculty()
+            && hasLinkedCode(existing().facultyCode)
+            && (
+              !existsAfter(/databases/$(database)/documents/assignments/$(existing().assignmentId))
+              || get(/databases/$(database)/documents/assignments/$(existing().assignmentId)).data.movable == true
+            )
+          )
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Workload Records (deterministic ID: studentCode__assignmentId)
+    // -------------------------------------------------------------------------
+    match /workload_records/{recordId} {
+      allow get: if isVerified() && isValidId(recordId)
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+      allow list: if isVerified()
+        && (isHod() || isFaculty() || (isStudent() && hasLinkedCode(existing().studentCode)));
+
+      allow create: if isVerified()
+        && isValidId(recordId)
+        && isValidWorkloadRecord(incoming())
+        && recordId == incoming().studentCode + '__' + incoming().assignmentId
+        && incoming().loggedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isHod() || (isStudent() && hasLinkedCode(incoming().studentCode)))
+        && existsAfter(/databases/$(database)/documents/students/$(incoming().studentCode))
+        && existsAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId));
+
+      allow update: if isVerified()
+        && isValidId(recordId)
+        && isValidWorkloadRecord(incoming())
+        && incoming().studentCode == existing().studentCode
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().loggedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: HOD corrects workload record (including overriding terminal status)
+          (isHod() && incoming().diff(existing()).affectedKeys().hasOnly(['estimatedHours', 'actualHours', 'completionStatus', 'weekNumber', 'loggedBy', 'updatedAt']))
+          // Action 2: Owning student logs actual hours or advances status (cannot revert terminal completed)
+          || (
+            isStudent()
+            && hasLinkedCode(existing().studentCode)
+            && (existing().completionStatus != 'completed' || incoming().completionStatus == 'completed')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['actualHours', 'completionStatus', 'loggedBy', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(recordId) && isHod();
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. Optimization Proposals (Formal HOD Approval Workflow & Audit Trail)
+    //    State machine: PENDING_APPROVAL -> APPROVED | REJECTED (immutable forever)
+    // -------------------------------------------------------------------------
+    match /optimization_proposals/{proposalId} {
+      allow get: if isVerified() && isValidId(proposalId) && (isHod() || isFaculty());
+      allow list: if isVerified() && (isHod() || isFaculty());
+
+      allow create: if isVerified()
+        && isValidId(proposalId)
+        && isValidOptimizationProposal(incoming())
+        && incoming().proposalId == proposalId
+        && incoming().status == 'PENDING_APPROVAL'
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isHod();
+
+      allow update: if isVerified()
+        && isValidId(proposalId)
+        && isValidOptimizationProposal(incoming())
+        && existing().status == 'PENDING_APPROVAL'
+        && incoming().proposalId == existing().proposalId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().scheduleFingerprint == existing().scheduleFingerprint
+        && incoming().createdAt == existing().createdAt
+        && incoming().reviewedByUid == request.auth.uid
+        && incoming().reviewedAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Verified HOD approves pending proposal (atomic with deadline updates)
+          (isHod() && incoming().status == 'APPROVED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewedByName', 'decisionNote', 'reviewedAt', 'updatedAt']))
+          // Action 2: Verified HOD rejects pending proposal (schedule remains unchanged)
+          || (isHod() && incoming().status == 'REJECTED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewedByName', 'decisionNote', 'reviewedAt', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+  }
+}

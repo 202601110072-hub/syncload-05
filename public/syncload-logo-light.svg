@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 84" width="420" height="84" fill="none">
+  <title>SyncLoad — Intelligent Academic Workload Optimization</title>
+  <rect width="420" height="84" rx="16" fill="#F4F7FB"/>
+  <rect x="0.5" y="0.5" width="419" height="83" rx="15.5" stroke="#101B35" stroke-opacity="0.08"/>
+  <!-- Symbol positioned at (16, 10) -->
+  <g transform="translate(16, 10)">
+    <rect x="20.5" y="9.5" width="4" height="10" rx="2" fill="#101B35"/>
+    <rect x="39.5" y="9.5" width="4" height="10" rx="2" fill="#101B35"/>
+    <path d="M12 22A7 7 0 0 1 19 15H45A7 7 0 0 1 52 22V38" stroke="#101B35" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48.4 34.4L52 38.6L55.6 34.4" stroke="#101B35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M52 46A7 7 0 0 1 45 53H19A7 7 0 0 1 12 46V30" stroke="#20C4E8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8.4 33.6L12 29.4L15.6 33.6" stroke="#20C4E8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="19.5" y1="23.5" x2="44.5" y2="23.5" stroke="#101B35" stroke-opacity="0.2" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="19.5" y="29.8" width="25" height="3.4" rx="1.7" fill="#101B35" fill-opacity="0.9"/>
+    <rect x="19.5" y="36.3" width="15.5" height="3.4" rx="1.7" fill="#20C4E8"/>
+    <rect x="19.5" y="42.8" width="14" height="3.4" rx="1.7" fill="#18B6A4"/>
+    <path d="M37.2 41.8L39.8 44.5L44.6 38.4" stroke="#18B6A4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Horizontal Wordmark Lockup -->
+  <text x="94" y="45" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="30" letter-spacing="-0.8">
+    <tspan font-weight="700" fill="#101B35">Sync</tspan><tspan font-weight="600" fill="#0E7490">Load</tspan>
+  </text>
+  <text x="95" y="62" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="8.6" font-weight="600" letter-spacing="1.45" fill="#475569">
+    INTELLIGENT ACADEMIC WORKLOAD OPTIMIZATION
+  </text>
+</svg>

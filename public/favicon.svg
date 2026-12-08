@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
+  <rect x="1" y="1" width="30" height="30" rx="7.5" fill="#101B35"/>
+  <!-- Binding pins -->
+  <rect x="9.5" y="4.2" width="2.4" height="5.2" rx="1.2" fill="#FFFFFF"/>
+  <rect x="20.1" y="4.2" width="2.4" height="5.2" rx="1.2" fill="#FFFFFF"/>
+  <!-- Top calendar arc + right sync arrow -->
+  <path d="M5.5 11A3.5 3.5 0 0 1 9 7.5H23A3.5 3.5 0 0 1 26.5 11V19.2" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24.2 17L26.5 19.6L28.8 17" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bottom calendar arc + left sync arrow -->
+  <path d="M26.5 23A3.5 3.5 0 0 1 23 26.5H9A3.5 3.5 0 0 1 5.5 23V14.8" stroke="#20C4E8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M3.2 17L5.5 14.4L7.8 17" stroke="#20C4E8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Balanced workload bars -->
+  <rect x="9.5" y="14" width="13" height="2.2" rx="1.1" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="9.5" y="17.8" width="8.2" height="2.2" rx="1.1" fill="#20C4E8"/>
+  <rect x="9.5" y="21.5" width="7.2" height="2.2" rx="1.1" fill="#18B6A4"/>
+  <!-- Optimization checkmark -->
+  <path d="M18.6 20.9L20.1 22.5L22.8 19.1" stroke="#18B6A4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

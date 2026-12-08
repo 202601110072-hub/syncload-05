@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <title>SyncLoad Icon</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#101B35"/>
+  <!-- Calendar binding pins -->
+  <rect x="20.5" y="9.5" width="4" height="10" rx="2" fill="#FFFFFF"/>
+  <rect x="39.5" y="9.5" width="4" height="10" rx="2" fill="#FFFFFF"/>
+  <!-- Top calendar structure + right clockwise sync arrow -->
+  <path d="M12 22A7 7 0 0 1 19 15H45A7 7 0 0 1 52 22V38" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48.4 34.4L52 38.6L55.6 34.4" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bottom calendar structure + left clockwise sync arrow -->
+  <path d="M52 46A7 7 0 0 1 45 53H19A7 7 0 0 1 12 46V30" stroke="#20C4E8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M8.4 33.6L12 29.4L15.6 33.6" stroke="#20C4E8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Header divider -->
+  <line x1="19.5" y1="23.5" x2="44.5" y2="23.5" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Three balanced workload bars -->
+  <rect x="19.5" y="29.8" width="25" height="3.4" rx="1.7" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="19.5" y="36.3" width="15.5" height="3.4" rx="1.7" fill="#20C4E8"/>
+  <rect x="19.5" y="42.8" width="14" height="3.4" rx="1.7" fill="#18B6A4"/>
+  <!-- Optimization checkmark -->
+  <path d="M37.2 41.8L39.8 44.5L44.6 38.4" stroke="#18B6A4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
